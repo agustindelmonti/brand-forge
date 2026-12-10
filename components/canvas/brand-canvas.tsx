@@ -16,6 +16,7 @@ import { GenerationFrame } from '@/components/canvas/generation-frame'
 import { ItemCard } from '@/components/canvas/item-card'
 import { PaletteCard } from '@/components/canvas/palette-card'
 import { CanvasMinimap } from '@/components/canvas/minimap'
+import { ShareBrandBook } from './share-brand-book'
 import { PromptBar, type PromptSource } from '@/components/canvas/prompt-bar'
 import { CanvasZoomControls } from '@/components/canvas/zoom-controls'
 import { Button } from '@/components/ui/button'
@@ -669,6 +670,7 @@ export function BrandCanvas({ brand, initialGenerations, initialImages, initialI
             >
               Centrar todo
             </Button>
+            <ShareBrandBook brandId={brand.id} initialPublic={brand.is_public} favoritesCount={favorites.length} />
             <Button size="sm" variant={kitOpen ? 'default' : 'outline'} onClick={() => setKitOpen(open => !open)}>
               <Star /> Kit {favorites.length > 0 && `(${favorites.length})`}
             </Button>
