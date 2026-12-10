@@ -1,0 +1,64 @@
+// Hand-written to match supabase/migrations; regenerate with `supabase gen types typescript`.
+export type AssetKind = 'logo' | 'icon' | 'pattern' | 'mockup' | 'social'
+export type GenerationMode = 'grid' | 'variation' | 'upscale'
+export type GenerationStatus = 'pending' | 'done' | 'failed'
+
+type Table<Row, Required extends keyof Row> = {
+  Row: Row
+  Insert: Partial<Row> & Pick<Row, Required>
+  Update: Partial<Row>
+  Relationships: []
+}
+
+export type Brand = {
+  id: string
+  user_id: string
+  name: string
+  pitch: string | null
+  style: string | null
+  is_public: boolean
+  created_at: string
+}
+
+export type Generation = {
+  id: string
+  brand_id: string
+  user_id: string
+  prompt: string
+  asset_kind: AssetKind
+  mode: GenerationMode
+  parent_image_id: string | null
+  model: string
+  status: GenerationStatus
+  error: string | null
+  created_at: string
+}
+
+export type BrandImage = {
+  id: string
+  generation_id: string
+  brand_id: string
+  user_id: string
+  position: number
+  storage_path: string
+  is_favorite: boolean
+  created_at: string
+}
+
+export type Database = {
+  public: {
+    Tables: {
+      brands: Table<Brand, 'name'>
+      generations: Table<Generation, 'brand_id' | 'prompt' | 'model'>
+      images: Table<BrandImage, 'generation_id' | 'brand_id' | 'position' | 'storage_path'>
+    }
+    Views: Record<string, never>
+    Functions: Record<string, never>
+    Enums: {
+      asset_kind: AssetKind
+      generation_mode: GenerationMode
+      generation_status: GenerationStatus
+    }
+    CompositeTypes: Record<string, never>
+  }
+}
