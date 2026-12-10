@@ -280,7 +280,7 @@ export function BrandCanvas({ brand, initialGenerations, initialImages, initialI
   async function generate(input: { prompt?: string; assetKind?: AssetKind; mode: GenerationMode; parentImageId?: string }) {
     setError(null)
     const { error } = await supabase.functions.invoke('generate', { body: { brandId: brand.id, ...input } })
-    if (error) setError(error.message)
+    if (error) setError(await functionError(error))
   }
 
   // One click → four grids (16 options) streaming in at once: the whole identity system in ~45s
@@ -356,7 +356,7 @@ export function BrandCanvas({ brand, initialGenerations, initialImages, initialI
     setPaletteBusy(true)
     const { data, error } = await supabase.functions.invoke('palette', { body: { brandId: brand.id, ...input, ...point } })
     setPaletteBusy(false)
-    if (error) return setError(`Paleta: ${error.message}`)
+    if (error) return setError(`Paleta: ${await functionError(error)}`)
     if (data?.item) setItems(prev => upsert(prev, data.item as CanvasItem))
   }
 
@@ -760,4 +760,14 @@ export function BrandCanvas({ brand, initialGenerations, initialImages, initialI
       />
     </div>
   )
+}
+
+// Edge Functions answer limits as JSON ({ error }); surface that text instead of the generic non-2xx message
+async function functionError(error: { message: string; context?: unknown }) {
+  const response = error.context
+  if (response instanceof Response) {
+    const body = await response.clone().json().catch(() => null)
+    if (body?.error) return String(body.error)
+  }
+  return error.message
 }
