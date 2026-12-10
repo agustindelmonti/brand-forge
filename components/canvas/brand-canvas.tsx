@@ -17,7 +17,7 @@ import { ItemCard } from '@/components/canvas/item-card'
 import { PaletteCard } from '@/components/canvas/palette-card'
 import { CanvasMinimap } from '@/components/canvas/minimap'
 import { ShareBrandBook } from './share-brand-book'
-import { PromptBar, type PromptSource } from '@/components/canvas/prompt-bar'
+import { PromptBar, SUGGESTIONS, type PromptSource } from '@/components/canvas/prompt-bar'
 import { CanvasZoomControls } from '@/components/canvas/zoom-controls'
 import { Button } from '@/components/ui/button'
 import { frameSize, tileRect } from '@/lib/canvas/frames'
@@ -252,6 +252,14 @@ export function BrandCanvas({ brand, initialGenerations, initialImages, initialI
     }
   }, [generations, surface.width, allBoxes, visibleArea, imagesById, generationsById, frameRect, supabase])
 
+  // ── After "Kit completo", zoom out to show the new frames once they're placed
+  const fitSoonRef = useRef(0)
+  useEffect(() => {
+    if (Date.now() > fitSoonRef.current || !surface.width) return
+    if (generations.some(g => g.canvas_x == null)) return
+    setView(fitViewToBoxes(allBoxes, surface, INSETS, { min: MIN_SCALE, max: 1 }))
+  }, [surface, allBoxes, generations])
+
   // ── Fit everything once on first paint
   useEffect(() => {
     if (fittedRef.current || !surface.width) return
@@ -273,6 +281,13 @@ export function BrandCanvas({ brand, initialGenerations, initialImages, initialI
     setError(null)
     const { error } = await supabase.functions.invoke('generate', { body: { brandId: brand.id, ...input } })
     if (error) setError(error.message)
+  }
+
+  // One click → four grids (16 options) streaming in at once: the whole identity system in ~45s
+  async function forgeKit() {
+    const kinds: AssetKind[] = ['logo', 'icon', 'pattern', 'social']
+    await Promise.all(kinds.map(assetKind => generate({ prompt: SUGGESTIONS[assetKind][0], assetKind, mode: 'grid' })))
+    fitSoonRef.current = Date.now() + 4000
   }
 
   function upscale(image: BrandImage) {
@@ -740,6 +755,7 @@ export function BrandCanvas({ brand, initialGenerations, initialImages, initialI
         onAddNote={body => addItem({ kind: 'note', body, storage_path: null }, NOTE_SIZE)}
         onAddReference={addReference}
         onAddPalette={instruction => requestPalette({ instruction })}
+        onForgeKit={forgeKit}
         paletteBusy={paletteBusy}
       />
     </div>
