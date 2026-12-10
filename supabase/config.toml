@@ -1,0 +1,10 @@
+project_id = "qbpoqmlnzzzvekempuxy"
+
+[auth]
+enable_anonymous_sign_ins = true
+
+[auth.email]
+enable_confirmations = false
+
+[functions.generate]
+verify_jwt = true
