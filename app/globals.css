@@ -129,6 +129,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bf-latent, .bf-grain, .bf-shimmer::before, .bf-reveal, .bf-reveal-grain, .bf-reveal-flash { animation-duration: 0.01s; animation-iteration-count: 1; }
+}
+
 /* Landing */
 .landing-dots {
   background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.12) 1px, transparent 0);
