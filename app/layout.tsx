@@ -5,9 +5,26 @@ import './globals.css'
 const geistSans = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
 
+const description =
+  'Describí tu startup y generá logos, íconos y paletas en grillas de 4 ideas. Upscale, variá e iterá en un moodboard infinito. Hecho con Supabase.'
+
 export const metadata: Metadata = {
-  title: 'BrandForge | Identidad de marca con IA',
-  description: 'Iterá estilos de marca, logos, íconos y assets para tu startup con una grilla de variaciones.',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://brand-forge-henna.vercel.app'),
+  title: 'BrandForge | Tu marca, cuatro ideas por vez',
+  description,
+  openGraph: {
+    type: 'website',
+    siteName: 'BrandForge',
+    locale: 'es_AR',
+    url: '/',
+    title: 'BrandForge | Tu marca, cuatro ideas por vez',
+    description,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'BrandForge | Tu marca, cuatro ideas por vez',
+    description,
+  },
   icons: { icon: '/icon.svg', apple: '/apple-icon.png' },
 }
 
