@@ -118,7 +118,9 @@ Deno.serve(async req => {
 
   // Respond right away; the grid fills in over Realtime as each image lands.
   // deno-lint-ignore no-explicit-any
-  ;(globalThis as any).EdgeRuntime?.waitUntil(work()) ?? (await work())
+  const runtime = (globalThis as any).EdgeRuntime
+  if (runtime?.waitUntil) runtime.waitUntil(work())
+  else await work()
 
   return json({ generationId: generation.id }, 202)
 })
