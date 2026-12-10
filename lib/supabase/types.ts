@@ -45,14 +45,19 @@ export type BrandImage = {
   created_at: string
 }
 
+export type Vote = { brand_id: string; user_id: string; created_at: string }
+
+export type ShowcaseBrand = Pick<Brand, 'id' | 'name' | 'pitch' | 'style' | 'created_at'> & { votes: number }
+
 export type Database = {
   public: {
     Tables: {
       brands: Table<Brand, 'name'>
       generations: Table<Generation, 'brand_id' | 'prompt' | 'model'>
       images: Table<BrandImage, 'generation_id' | 'brand_id' | 'position' | 'storage_path'>
+      votes: Table<Vote, 'brand_id'>
     }
-    Views: Record<string, never>
+    Views: { showcase: { Row: ShowcaseBrand; Relationships: [] } }
     Functions: Record<string, never>
     Enums: {
       asset_kind: AssetKind

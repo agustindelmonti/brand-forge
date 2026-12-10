@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
 import type { AssetKind, Brand, BrandImage, Generation, GenerationMode } from '@/lib/supabase/types'
 import { GenerationCard } from './generation-card'
@@ -61,6 +62,12 @@ export function Studio({ brand, initialGenerations, initialImages }: Props) {
     await supabase.from('images').update({ is_favorite: !image.is_favorite }).eq('id', image.id)
   }
 
+  const [isPublic, setIsPublic] = useState(brand.is_public)
+  async function togglePublic() {
+    setIsPublic(!isPublic)
+    await supabase.from('brands').update({ is_public: !isPublic }).eq('id', brand.id)
+  }
+
   const favorites = images.filter(i => i.is_favorite)
 
   return (
@@ -70,7 +77,13 @@ export function Studio({ brand, initialGenerations, initialImages }: Props) {
           <Link href="/brands" className="text-xs text-muted-foreground hover:underline">← Marcas</Link>
           <h1 className="text-lg font-semibold">{brand.name}</h1>
         </div>
-        <p className="max-w-md truncate text-sm text-muted-foreground">{brand.style ?? brand.pitch}</p>
+        <div className="flex items-center gap-3">
+          <p className="hidden max-w-xs truncate text-sm text-muted-foreground sm:block">{brand.style ?? brand.pitch}</p>
+          <Button size="sm" variant={isPublic ? 'default' : 'outline'} onClick={togglePublic}>
+            {isPublic ? 'Publicada en showcase' : 'Publicar en showcase'}
+          </Button>
+          <Link href="/showcase" className="text-xs text-muted-foreground hover:underline">Ver showcase</Link>
+        </div>
       </header>
 
       {favorites.length > 0 && (
