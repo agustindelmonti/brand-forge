@@ -5,6 +5,9 @@ import { Loader2, Maximize2, Shuffle, Star } from 'lucide-react'
 import { FRAME_HEADER, FRAME_PAD, GRID_TILE, TILE_GAP, UPSCALE_TILE, frameSize } from '@/lib/canvas/frames'
 import type { BrandImage, Generation } from '@/lib/supabase/types'
 import { cn } from '@/lib/utils'
+import { GeneratingTile, RevealImage } from './generating-tile'
+
+const FRESH_MS = 90_000
 
 const MODE_LABEL = { grid: 'Grilla', variation: 'Variación', upscale: 'Upscale' } as const
 const KIND_LABEL = { logo: 'Logo', icon: 'Ícono', pattern: 'Patrón', mockup: 'Mockup', social: 'Social' } as const
@@ -59,7 +62,12 @@ export function GenerationFrame({
             <span className={cn(generation.mode !== 'grid' && 'text-primary')}>{MODE_LABEL[generation.mode]}</span>
             <span aria-hidden="true">·</span>
             <span>{KIND_LABEL[generation.asset_kind]}</span>
-            {pending && <Loader2 className="size-3 animate-spin text-primary" aria-label="Generando" />}
+            {pending && (
+              <span className="flex items-center gap-1 text-primary">
+                <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                {images.length}/{slots} listas
+              </span>
+            )}
             {generation.status === 'failed' && <span className="text-destructive">Falló</span>}
           </p>
           <p className="truncate text-sm leading-snug" title={generation.prompt}>
@@ -101,12 +109,15 @@ export function GenerationFrame({
               style={{ width: tile, height: tile }}
             >
               {url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={url} alt={`Opción ${index + 1}`} draggable={false} className="size-full object-cover" />
-              ) : generation.status === 'failed' && !image ? (
+                <RevealImage
+                  src={url}
+                  alt={`Opción ${index + 1}`}
+                  animate={Date.now() - new Date(image.created_at).getTime() < FRESH_MS}
+                />
+              ) : generation.status !== 'pending' && !image ? (
                 <div className="grid size-full place-items-center text-xs text-destructive">Sin imagen</div>
               ) : (
-                <div className="size-full animate-pulse bg-gradient-to-br from-muted via-secondary to-muted" />
+                <GeneratingTile index={index} startedAt={generation.created_at} mode={generation.mode} size={tile} />
               )}
 
               {image && url && (
