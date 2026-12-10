@@ -3,6 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { generateText } from 'npm:ai@7'
 import { corsHeaders, json } from '../_shared/cors.ts'
+import { checkQuota } from '../_shared/quota.ts'
 
 const MODEL = Deno.env.get('PALETTE_MODEL') ?? 'google/gemini-3-flash'
 const BUCKET = 'brand-assets'
@@ -38,6 +39,8 @@ Deno.serve(async req => {
   const { data: claims } = await supabase.auth.getClaims(authHeader.replace('Bearer ', ''))
   const userId = claims?.claims?.sub
   if (!userId) return json({ error: 'Unauthorized' }, 401)
+  const overLimit = await checkQuota(claims?.claims, 'canvas_items', { column: 'kind', value: 'palette' })
+  if (overLimit) return overLimit
 
   const body = (await req.json().catch(() => null)) as Body | null
   if (!body?.brandId) return json({ error: 'brandId required' }, 400)

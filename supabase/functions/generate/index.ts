@@ -3,6 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { generateImage } from 'npm:ai@7'
 import { corsHeaders, json } from '../_shared/cors.ts'
+import { checkQuota } from '../_shared/quota.ts'
 import { buildPrompt, type AssetKind, type Mode } from '../_shared/prompts.ts'
 
 const GRID_MODEL = Deno.env.get('GRID_MODEL') ?? 'recraft/recraft-v4.1'
@@ -33,6 +34,8 @@ Deno.serve(async req => {
   const { data: claims, error: authError } = await supabase.auth.getClaims(token)
   const userId = claims?.claims?.sub
   if (authError || !userId) return json({ error: 'Unauthorized' }, 401)
+  const overLimit = await checkQuota(claims?.claims, 'generations')
+  if (overLimit) return overLimit
 
   const body = (await req.json().catch(() => null)) as Body | null
   const mode: Mode = body?.mode ?? 'grid'

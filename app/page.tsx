@@ -78,7 +78,7 @@ function Cta({ className = '' }: { className?: string }) {
         href="/login"
         className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-neutral-950 shadow-[0_0_40px_-5px_rgba(56,189,248,0.6)] transition hover:scale-[1.03]"
       >
-        Probar sin cuenta
+        Empezar gratis
         <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
       </Link>
       <Link
