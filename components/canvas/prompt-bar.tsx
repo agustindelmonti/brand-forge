@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
-import { ImagePlus, Loader2, Palette, Shuffle, Sparkles, StickyNote, X } from 'lucide-react'
+import { ImagePlus, Loader2, Palette, Shuffle, Sparkles, StickyNote, X, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DictationButton } from '@/components/ui/dictation'
 import type { AssetKind } from '@/lib/supabase/types'
@@ -16,7 +16,7 @@ const KINDS: { value: AssetKind; label: string }[] = [
 ]
 
 // Default prompts per asset kind: one click fills the bar, so demos show the use cases fast
-const SUGGESTIONS: Record<AssetKind, string[]> = {
+export const SUGGESTIONS: Record<AssetKind, string[]> = {
   logo: ['Monograma con la inicial, trazo grueso y geométrico', 'Wordmark con una ligadura que cuente qué hace la marca', 'Isotipo abstracto que funcione en 16px'],
   icon: ['Ícono de app con el símbolo de la marca sobre fondo sólido', 'Mascota simpática en un squircle, estilo sticker'],
   pattern: ['Patrón repetible con el isotipo y formas simples', 'Textura para packaging inspirada en el rubro'],
@@ -33,10 +33,12 @@ type Props = {
   onAddNote: (body: string) => void
   onAddReference: (file: File) => void
   onAddPalette: (instruction: string) => Promise<void>
+  onForgeKit: () => Promise<void>
   paletteBusy: boolean
 }
 
-export function PromptBar({ source, onClearSource, onGenerate, onAddNote, onAddReference, onAddPalette, paletteBusy }: Props) {
+export function PromptBar({ source, onClearSource, onGenerate, onAddNote, onAddReference, onAddPalette, onForgeKit, paletteBusy }: Props) {
+  const [forging, setForging] = useState(false)
   const [text, setText] = useState('')
   const [kind, setKind] = useState<AssetKind>('logo')
   const [pending, setPending] = useState(false)
@@ -92,6 +94,20 @@ export function PromptBar({ source, onClearSource, onGenerate, onAddNote, onAddR
                 {k.label}
               </Button>
             ))}
+            <Button
+              size="xs"
+              variant="outline"
+              className="ml-auto border-primary/40 text-primary"
+              disabled={forging}
+              title="Genera logo, ícono, patrón y post social en paralelo"
+              onClick={async () => {
+                setForging(true)
+                await onForgeKit()
+                setForging(false)
+              }}
+            >
+              {forging ? <Loader2 className="animate-spin" /> : <Zap />} Kit completo
+            </Button>
           </div>
           {!text && (
             <div className="flex gap-1.5 overflow-x-auto pb-0.5">

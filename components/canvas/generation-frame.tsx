@@ -110,6 +110,7 @@ export function GenerationFrame({
             >
               {url ? (
                 <RevealImage
+                  placeholder={<GeneratingTile index={index} startedAt={generation.created_at} mode={generation.mode} size={tile} />}
                   src={url}
                   alt={`Opción ${index + 1}`}
                   animate={Date.now() - new Date(image.created_at).getTime() < FRESH_MS}

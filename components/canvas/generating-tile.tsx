@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 
-// Rough wall-clock budget per model: Recraft grid ~45s, FLUX variation/upscale ~25s.
-const EXPECTED_MS = { grid: 42_000, variation: 26_000, upscale: 30_000 } as const
+// Rough wall-clock budget per model (measured in prod): Recraft grid ~20s, FLUX variation/upscale ~20-25s.
+const EXPECTED_MS = { grid: 16_000, variation: 24_000, upscale: 26_000 } as const
 const TOTAL_STEPS = 50
 
 let noiseUrl: string | null = null
@@ -121,7 +121,7 @@ export function GeneratingTile({ index, startedAt, mode, size }: Props) {
 }
 
 /** Image that resolves from a blurry, grainy latent to sharp the first time it arrives live. */
-export function RevealImage({ src, alt, animate }: { src: string; alt: string; animate: boolean }) {
+export function RevealImage({ src, alt, animate, placeholder }: { src: string; alt: string; animate: boolean; placeholder?: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false)
   const [noise, setNoise] = useState<string | null>(null)
   useEffect(() => {
@@ -130,6 +130,7 @@ export function RevealImage({ src, alt, animate }: { src: string; alt: string; a
 
   return (
     <>
+      {animate && !loaded && placeholder && <div className="absolute inset-0">{placeholder}</div>}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
