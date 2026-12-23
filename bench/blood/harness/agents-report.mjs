@@ -13,7 +13,10 @@ export function wilson(hits, n) {
   const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / (1 + (z * z) / n)
   return [Math.max(0, middle - half), Math.min(1, middle + half)]
 }
-const median = values => values.sort((a, b) => a - b)[values.length >> 1] ?? 0
+const median = values => {
+  const sorted = [...values].sort((a, b) => a - b)
+  return Math.round(((sorted[(sorted.length - 1) >> 1] ?? 0) + (sorted[sorted.length >> 1] ?? 0)) / 2)
+}
 const sum = values => values.reduce((a, b) => a + b, 0)
 const percent = value => `${Math.round(value * 100)}%`
 
