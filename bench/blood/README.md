@@ -9,12 +9,14 @@ cupo diario con el estado de cada generación (`supabase/functions/_shared/quota
 
 ## Preparar
 
-Linux o macOS (en Windows, WSL2), Node 22 o más y Clang 16 o más.
+Linux o macOS (en Windows, WSL2), Node 22.18 o más y Clang 16 o más. Node
+tiene que ser el de [nodejs.org](https://nodejs.org): el paquete de Ubuntu 26.04 viene sin soporte para TypeScript y el motor no arranca.
 
 ```sh
 curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh --version 0.0.19
 cargo install oha                       # sólo para medir runtime
-cd bench/blood && (cd ts && npm install)
+export PATH="$HOME/.blood/bin:$PATH"
+cd bench/blood && (cd ts && npm install) && (cd blood && blood pkg fetch)
 node harness/conform.mjs                # los dos motores contra SPEC.md
 ```
 
