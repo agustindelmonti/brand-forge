@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "setup": {
+    "blood": [
+      {
+        "file": "ledger.blood",
+        "find": "24 * 60 * 60 * 1000",
+        "replace": "24 * 60 * 60 * 100"
+      }
+    ],
+    "ts": [
+      {
+        "file": "src/ledger.ts",
+        "find": "24 * 60 * 60 * 1000",
+        "replace": "24 * 60 * 60 * 100"
+      }
+    ]
+  }
+}

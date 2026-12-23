@@ -1,0 +1,193 @@
+/// Model checking. `verify.spec` walks every reachable state of a small ledger and replays each
+/// step, legal or not, on the real `Ledger`.
+namespace forge
+
+priv const HALF_DAY: u64 = 43_200_000
+priv const PER_USER: u64 = 2
+priv const GLOBAL: u64 = 3
+priv const LAST_TICK: u64 = 4
+priv const MAX_ENTRIES: u64 = 4
+
+@derive(Copy, Eq, Ord, Hash)
+priv enum Outcome { Waiting, Good, Bad }
+
+@derive(Copy, Eq, Ord, Hash)
+priv struct Entry { user: u64, at: u64, outcome: Outcome }
+
+@derive(Eq, Ord, Hash)
+priv struct World { now: u64, entries: Vec<Entry> }
+
+@derive(Copy, Eq, Ord, Hash)
+priv enum Act { Tick, Start { user: u64 }, Report { id: u64, ok: bool } }
+
+@derive(Copy)
+priv struct LedgerModel {}
+
+priv fn counting(w: World, user: Option<u64>) -> u64 {
+    let n: u64 = 0
+    for e in w.entries {
+        let mine: bool = if user is .Some(u) { e.user == u } else { true }
+        if mine && e.at + 2 >= w.now { n += 1 }
+    }
+    n
+}
+
+impl verify.Model<World, Act> for LedgerModel {
+    fn init(_m: Self, mut out: Vec<World>) { out.push(World { now: 0, entries: [] }) }
+
+    fn actions(_m: Self, w: World, mut out: Vec<Act>) {
+        if w.now < LAST_TICK { out.push(.Tick) }
+        if w.entries.len() < MAX_ENTRIES {
+            out.push(.Start { user: 0 })
+            out.push(.Start { user: 1 })
+        }
+        for id in 1..=w.entries.len() + 1 {
+            out.push(.Report { id, ok: true })
+            out.push(.Report { id, ok: false })
+        }
+    }
+
+    fn step(_m: Self, w: World, a: Act) -> Option<World> {
+        let next: World = w.clone()
+        match a {
+            .Tick => { next.now += 1 }
+            .Start { user } => {
+                if counting(w, .Some(user)) >= PER_USER || counting(w, .None) >= GLOBAL { return .None }
+                next.entries.push(Entry { user, at: w.now, outcome: .Waiting })
+            }
+            .Report { id, ok } => {
+                if id > w.entries.len() || w.entries[id - 1].outcome != .Waiting { return .None }
+                next.entries[id - 1].outcome = if ok { .Good } else { .Bad }
+            }
+        }
+        .Some(next)
+    }
+
+    fn check(_m: Self, w: World, mut out: Vec<verify.FailureId>) {
+        if counting(w, .Some(0)) > PER_USER || counting(w, .Some(1)) > PER_USER || counting(w, .None) > GLOBAL {
+            out.push(verify.FailureId.invariant("ledger", verify.FailureKind.Custom("over_limit")))
+        }
+    }
+}
+
+impl verify.Named<Act> for LedgerModel {
+    fn action_name(_m: Self, a: Act) -> str {
+        match a {
+            .Tick => "tick",
+            .Start { user } => "start(${user})",
+            .Report { id, ok } => "report(${id},${ok})",
+        }
+    }
+}
+
+priv struct RealLedger { now: u64, ledger: Ledger }
+
+impl verify.Sut<World, Act> for RealLedger {
+    fn reset(mut sut: Self) {
+        sut.now = 0
+        sut.ledger = Ledger.new(Limits { per_user: PER_USER, global: GLOBAL })
+    }
+
+    fn apply(mut sut: Self, a: Act) fails { verify.Refused } {
+        match a {
+            .Tick => { sut.now += 1 }
+            .Start { user } => {
+                let name: str = if user == 0 { "u0" } else { "u1" }
+                let _ = sut.ledger.start(name, false, .Upscale, sut.now * HALF_DAY) catch { _ => fail verify.Refused {} }
+            }
+            .Report { id, ok } => {
+                let _ = sut.ledger.report(id, 0, ok) catch { _ => fail verify.Refused {} }
+            }
+        }
+    }
+
+    fn observe(sut: Self) -> World {
+        let entries: Vec<Entry> = []
+        for g in sut.ledger.generations {
+            let outcome: Outcome = match g.status() { .Running => .Waiting, .Done => .Good, .Failed => .Bad }
+            entries.push(Entry { user: if g.user_id == "u0" { 0 } else { 1 }, at: g.created_at / HALF_DAY, outcome })
+        }
+        World { now: sut.now, entries }
+    }
+}
+
+test "model: the ledger does what the model says in every reachable state" {
+    let sp = verify.spec<LedgerModel, World, Act>(LedgerModel {})
+    let space = sp.explore(.{ name: "ledger" })
+    let sut = RealLedger { now: 0, ledger: Ledger.new(Limits { per_user: PER_USER, global: GLOBAL }) }
+    sp.conform(space, mut sut, .{ name: "ledger" })
+}
+
+// How brand-forge spends its quota today (supabase/functions/_shared/quota.ts): count the rows, then
+// insert one later. Two requests that count before either inserts both pass.
+
+priv const REQUESTS: u64 = 3
+priv const QUOTA: u64 = 2
+
+@derive(Copy, Eq, Ord, Hash)
+priv enum Phase { Idle, Allowed, Finished }
+
+@derive(Eq, Ord, Hash)
+priv struct Race { inserted: u64, phases: Vec<Phase> }
+
+@derive(Copy, Eq, Ord, Hash)
+priv enum RaceAct { Check { request: u64 }, Insert { request: u64 } }
+
+@derive(Copy)
+priv struct QuotaRace { atomic: bool }
+
+impl verify.Model<Race, RaceAct> for QuotaRace {
+    fn init(_m: Self, mut out: Vec<Race>) { out.push(Race { inserted: 0, phases: [.Idle, .Idle, .Idle] }) }
+
+    fn actions(_m: Self, _s: Race, mut out: Vec<RaceAct>) {
+        for request in 0..REQUESTS {
+            out.push(.Check { request })
+            out.push(.Insert { request })
+        }
+    }
+
+    fn step(m: Self, s: Race, a: RaceAct) -> Option<Race> {
+        let next: Race = s.clone()
+        match a {
+            .Check { request } => {
+                if s.phases[request] != .Idle { return .None }
+                if s.inserted >= QUOTA {
+                    next.phases[request] = .Finished
+                } else if m.atomic {
+                    next.phases[request] = .Finished
+                    next.inserted += 1
+                } else {
+                    next.phases[request] = .Allowed
+                }
+            }
+            .Insert { request } => {
+                if s.phases[request] != .Allowed { return .None }
+                next.phases[request] = .Finished
+                next.inserted += 1
+            }
+        }
+        .Some(next)
+    }
+
+    fn check(_m: Self, s: Race, mut out: Vec<verify.FailureId>) {
+        if s.inserted > QUOTA {
+            out.push(verify.FailureId.invariant("quota", verify.FailureKind.Custom("over_quota")))
+        }
+    }
+}
+
+impl verify.Named<RaceAct> for QuotaRace {
+    fn action_name(_m: Self, a: RaceAct) -> str {
+        match a {
+            .Check { request } => "check(${request})",
+            .Insert { request } => "insert(${request})",
+        }
+    }
+}
+
+test "model: counting and then inserting lets concurrent requests past the quota" {
+    let split = verify.spec<QuotaRace, Race, RaceAct>(QuotaRace { atomic: false })
+    split.try_explore(.{ name: "split" }).verdict.assert_violated()
+    let atomic = verify.spec<QuotaRace, Race, RaceAct>(QuotaRace { atomic: true })
+    atomic.try_explore(.{ name: "atomic" }).verdict.assert_proved()
+}

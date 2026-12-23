@@ -1,0 +1,84 @@
+{
+  "kind": "feature",
+  "overrides": [
+    "quota: per user, then global",
+    "quota: counts exactly 24 hours, both ends included",
+    "quota: 40 simultaneous requests get exactly the limit"
+  ],
+  "solution": {
+    "blood": [
+      {
+        "file": "ledger.blood",
+        "find": "        all += 1\n        if generation.user_id == user_id { mine += 1 }",
+        "replace": "        let used: u64 = tiles_for(generation.mode)\n        all += used\n        if generation.user_id == user_id { mine += used }"
+      },
+      {
+        "file": "ledger.blood",
+        "find": "if mine >= ledger.limits.per_user",
+        "replace": "let count: u64 = tiles_for(mode)\n    if mine + count > ledger.limits.per_user"
+      },
+      {
+        "file": "ledger.blood",
+        "find": "if all >= ledger.limits.global",
+        "replace": "if all + count > ledger.limits.global"
+      },
+      {
+        "file": "ledger.blood",
+        "find": "    let count: u64 = tiles_for(mode)\n    let tiles: Vec<Tile> = []",
+        "replace": "    let tiles: Vec<Tile> = []"
+      },
+      {
+        "file": "ledger.blood",
+        "find": "per_user - mine - 1",
+        "replace": "per_user - mine - count"
+      },
+      {
+        "file": "server.blood",
+        "find": "\"DAILY_LIMIT_PER_USER\", 5",
+        "replace": "\"DAILY_LIMIT_PER_USER\", 20"
+      },
+      {
+        "file": "server.blood",
+        "find": "\"DAILY_LIMIT_GLOBAL\", 60",
+        "replace": "\"DAILY_LIMIT_GLOBAL\", 240"
+      }
+    ],
+    "ts": [
+      {
+        "file": "src/ledger.ts",
+        "find": "    all++\n    if (generation.userId === userId) mine++",
+        "replace": "    const used = tilesFor(generation.mode)\n    all += used\n    if (generation.userId === userId) mine += used"
+      },
+      {
+        "file": "src/ledger.ts",
+        "find": "  if (mine >= ledger.limits.perUser)",
+        "replace": "  const tiles = tilesFor(mode)\n  if (mine + tiles > ledger.limits.perUser)"
+      },
+      {
+        "file": "src/ledger.ts",
+        "find": "all >= ledger.limits.global",
+        "replace": "all + tiles > ledger.limits.global"
+      },
+      {
+        "file": "src/ledger.ts",
+        "find": "  const tiles = tilesFor(mode)\n  ledger.generations.push",
+        "replace": "  ledger.generations.push"
+      },
+      {
+        "file": "src/ledger.ts",
+        "find": "perUser - mine - 1",
+        "replace": "perUser - mine - tiles"
+      },
+      {
+        "file": "src/server.ts",
+        "find": "DAILY_LIMIT_PER_USER ?? 5",
+        "replace": "DAILY_LIMIT_PER_USER ?? 20"
+      },
+      {
+        "file": "src/server.ts",
+        "find": "DAILY_LIMIT_GLOBAL ?? 60",
+        "replace": "DAILY_LIMIT_GLOBAL ?? 240"
+      }
+    ]
+  }
+}

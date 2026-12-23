@@ -1,0 +1,42 @@
+{
+  "kind": "feature",
+  "solution": {
+    "blood": [
+      {
+        "file": "view.blood",
+        "create": "namespace forge\n\n@derive(Copy, std.Json)\npub struct View { x: f64, y: f64, scale: f64 }\n\n@derive(Copy, std.Json)\npub struct Insets { top: f64, right: f64, bottom: f64, left: f64 }\n\n@derive(Copy, std.Json)\npub struct ScaleLimits { min: f64, max: f64 }\n\npub fn fit_view(boxes: [Rect], surface: Size, insets: Insets, limits: ScaleLimits) -> View {\n    if boxes.len() == 0 || surface.width <= 0.0 || surface.height <= 0.0 { return View { x: 0.0, y: 0.0, scale: 1.0 } }\n    let left: f64 = boxes[0].x\n    let top: f64 = boxes[0].y\n    let right: f64 = boxes[0].x + boxes[0].width\n    let bottom: f64 = boxes[0].y + boxes[0].height\n    for box in boxes {\n        left = std.f64.min(left, box.x)\n        top = std.f64.min(top, box.y)\n        right = std.f64.max(right, box.x + box.width)\n        bottom = std.f64.max(bottom, box.y + box.height)\n    }\n    let width: f64 = std.f64.max(1.0, surface.width - insets.left - insets.right)\n    let height: f64 = std.f64.max(1.0, surface.height - insets.top - insets.bottom)\n    let fit: f64 = std.f64.min(width / std.f64.max(right - left, 1.0), height / std.f64.max(bottom - top, 1.0))\n    let scale: f64 = std.f64.min(limits.max, std.f64.max(limits.min, fit))\n    View {\n        scale,\n        x: insets.left + (width - (right - left) * scale) / 2.0 - left * scale,\n        y: insets.top + (height - (bottom - top) * scale) / 2.0 - top * scale,\n    }\n}\n"
+      },
+      {
+        "file": "server.blood",
+        "find": "@derive(std.Json)\npriv struct PaletteBody",
+        "replace": "@derive(std.Json)\npriv struct FitBody { boxes: Vec<Rect>, surface: Size, insets: Insets, limits: ScaleLimits }\n\npriv fn fit(req: http.Request) -> http.Response fails { Invalid } {\n    let b: FitBody = body<FitBody>(req)?\n    http.Response.json(200, fit_view(b.boxes, b.surface, b.insets, b.limits))\n}\n\n@derive(std.Json)\npriv struct PaletteBody"
+      },
+      {
+        "file": "server.blood",
+        "find": "        _ => error(404, \"not_found\")\n    }\n}\n\nlayer Api",
+        "replace": "        7 => fit(req)?\n        _ => error(404, \"not_found\")\n    }\n}\n\nlayer Api"
+      },
+      {
+        "file": "server.blood",
+        "find": "        b.add(.Post, \"/generations/{id}/tiles\", 6)?\n",
+        "replace": "        b.add(.Post, \"/generations/{id}/tiles\", 6)?\n        b.add(.Post, \"/view/fit\", 7)?\n"
+      }
+    ],
+    "ts": [
+      {
+        "file": "src/view.ts",
+        "create": "import type { Rect, Size } from './placement.ts'\n\nexport type Insets = { top: number; right: number; bottom: number; left: number }\n\nexport function fitView(boxes: Rect[], surface: Size, insets: Insets, limits: { min: number; max: number }) {\n  if (boxes.length === 0 || surface.width <= 0 || surface.height <= 0) return { x: 0, y: 0, scale: 1 }\n  const left = Math.min(...boxes.map(b => b.x))\n  const top = Math.min(...boxes.map(b => b.y))\n  const boundsWidth = Math.max(...boxes.map(b => b.x + b.width)) - left\n  const boundsHeight = Math.max(...boxes.map(b => b.y + b.height)) - top\n  const width = Math.max(1, surface.width - insets.left - insets.right)\n  const height = Math.max(1, surface.height - insets.top - insets.bottom)\n  const fit = Math.min(width / Math.max(boundsWidth, 1), height / Math.max(boundsHeight, 1))\n  const scale = Math.min(limits.max, Math.max(limits.min, fit))\n  return {\n    scale,\n    x: insets.left + (width - boundsWidth * scale) / 2 - left * scale,\n    y: insets.top + (height - boundsHeight * scale) / 2 - top * scale,\n  }\n}\n"
+      },
+      {
+        "file": "src/server.ts",
+        "find": "import { buildPrompt,",
+        "replace": "import { fitView } from './view.ts'\nimport { buildPrompt,"
+      },
+      {
+        "file": "src/server.ts",
+        "find": "  if (method === 'POST' && path === '/palette/parse')",
+        "replace": "  if (method === 'POST' && path === '/view/fit') {\n    const o = readBody()\n    const insets = record(o.insets)\n    const limits = record(o.limits)\n    const fitted = fitView(\n      list(o.boxes, rect),\n      size(o.surface),\n      { top: num(insets.top), right: num(insets.right), bottom: num(insets.bottom), left: num(insets.left) },\n      { min: num(limits.min), max: num(limits.max) },\n    )\n    return { status: 200, body: fitted }\n  }\n  if (method === 'POST' && path === '/palette/parse')"
+      }
+    ]
+  }
+}

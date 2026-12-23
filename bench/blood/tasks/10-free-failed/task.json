@@ -1,0 +1,19 @@
+{
+  "kind": "feature",
+  "solution": {
+    "blood": [
+      {
+        "file": "ledger.blood",
+        "find": "        if !counts_at(generation, now) { continue }",
+        "replace": "        if !counts_at(generation, now) || generation.status() == .Failed { continue }"
+      }
+    ],
+    "ts": [
+      {
+        "file": "src/ledger.ts",
+        "find": "    if (!countsAt(generation, now)) continue",
+        "replace": "    if (!countsAt(generation, now) || statusOf(generation) === 'failed') continue"
+      }
+    ]
+  }
+}

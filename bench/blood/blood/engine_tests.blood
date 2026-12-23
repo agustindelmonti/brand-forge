@@ -1,0 +1,166 @@
+/// Example-based ("unit") and property tests. The first word of each name is its layer: `verify.mjs`
+/// runs them separately with `blood test -k`.
+namespace forge
+
+priv const NOW: u64 = 1_000_000_000
+priv const DAY: u64 = 86_400_000
+
+priv fn ledger(per_user: u64, global: u64) -> Ledger {
+    Ledger.new(Limits { per_user, global })
+}
+
+test "unit: the user limit denies the next generation" {
+    let l = ledger(2, 10)
+    assert l.start("a", false, .Grid, NOW)? == Started { id: 1, tiles: 4, remaining: 1 }
+    assert l.start("a", false, .Upscale, NOW)? == Started { id: 2, tiles: 1, remaining: 0 }
+    assert (try l.start("a", false, .Grid, NOW)) == Result<Started, Denied>.Err(.UserLimit)
+    assert l.start("b", false, .Grid, NOW)?.remaining == 1
+}
+
+test "unit: anonymous users cannot generate" {
+    let l = ledger(2, 10)
+    assert (try l.start("a", true, .Grid, NOW)) == Result<Started, Denied>.Err(.Anonymous)
+}
+
+test "unit: the quota comes back after a day" {
+    let l = ledger(1, 10)
+    let _ = l.start("a", false, .Grid, NOW)?
+    assert (try l.start("a", false, .Grid, NOW + DAY / 2)) == Result<Started, Denied>.Err(.UserLimit)
+    assert l.start("a", false, .Grid, NOW + DAY + 1)?.id == 2
+}
+
+test "unit: a generation finishes when every tile is reported" {
+    let l = ledger(2, 10)
+    let _ = l.start("a", false, .Grid, NOW)?
+    assert l.report(1, 0, false)?.status() == .Running
+    let _ = l.report(1, 1, true)?
+    let _ = l.report(1, 2, false)?
+    assert l.report(1, 3, false)?.status() == .Done
+    assert (try l.report(1, 3, true)) == Result<Generation, Rejected>.Err(.AlreadyReported)
+}
+
+test "unit: placement moves away from an obstacle and into view" {
+    let size = Size { width: 460.0, height: 510.0 }
+    let taken: Vec<Rect> = [Rect { x: 0.0, y: 0.0, width: 460.0, height: 510.0 }]
+    let area = Rect { x: -900.0, y: -100.0, width: 1000.0, height: 1000.0 }
+    let p = find_free_position(Point { x: 0.0, y: 0.0 }, size, taken, .Some(area))
+    assert p.x == -520.0 && p.y == 8.0
+}
+
+test "unit: a palette is read from free text" {
+    let swatches = parse_palette("#0f172a base, acento #2C5,nada,#1234567")
+    assert swatches.len() == 2
+    assert swatches[0] == Swatch { hex: "#0F172A", role: "base", ink: "#FFFFFF" }
+    assert swatches[1] == Swatch { hex: "#2C5", role: "acento", ink: "#0B0B0F" }
+}
+
+test "unit: the prompt skips empty fields" {
+    let brand = Brand { name: "Mate", pitch: .Some(""), style: .Some("flat") }
+    assert build_prompt(brand, .Logo, "leaves", .Grid)
+        == "A distinctive, minimal logo mark for a startup. Brand name: \"Mate\". Visual style: flat. Direction: leaves."
+}
+
+priv fn draw_rect(mut t: std.Tape) -> Rect {
+    Rect {
+        x: t.int_span(-60, 60).to_f64() * 12.0,
+        y: t.int_span(-60, 60).to_f64() * 12.0,
+        width: t.uint_span(4, 40).to_f64() * 12.0,
+        height: t.uint_span(4, 40).to_f64() * 12.0,
+    }
+}
+
+priv fn clear_of(p: Point, size: Size, rect: Rect) -> bool {
+    p.x >= rect.x + rect.width + 48.0
+        || p.x + size.width + 48.0 <= rect.x
+        || p.y >= rect.y + rect.height + 48.0
+        || p.y + size.height + 48.0 <= rect.y
+}
+
+test "property: a placement keeps the gap and never beats a closer free anchor" {
+    verify.property(.{ name: "placement_gap", seed: 1, trials: 40 }) { mut t =>
+        let anchor = Point { x: 0.0, y: 0.0 }
+        let size = Size { width: 240.0, height: 240.0 }
+        let taken: Vec<Rect> = t.vec<Rect>(4) { mut t => draw_rect(mut t) }
+        let p = find_free_position(anchor, size, taken, .None)
+        let ok: bool = true
+        for rect in taken {
+            if !clear_of(p, size, rect) { ok = false }
+        }
+        let start_offset = Point { x: -1600.0 + 1608.0, y: -1600.0 + 1608.0 }
+        let start_free: bool = true
+        for rect in taken {
+            if !clear_of(start_offset, size, rect) { start_free = false }
+        }
+        ok && (!start_free || p.x * p.x + p.y * p.y <= 128.0)
+    }
+}
+
+test "property: an empty canvas places inside the visible area when it fits" {
+    verify.property(.{ name: "placement_visible", seed: 2, trials: 40 }) { mut t =>
+        let size = Size { width: 240.0, height: 240.0 }
+        let area = Rect {
+            x: t.int_span(-40, 20).to_f64() * 24.0,
+            y: t.int_span(-40, 20).to_f64() * 24.0,
+            width: 300.0,
+            height: 300.0,
+        }
+        let p = find_free_position(Point { x: 0.0, y: 0.0 }, size, [], .Some(area))
+        p.x >= area.x && p.y >= area.y && p.x + 240.0 <= area.x + 300.0 && p.y + 240.0 <= area.y + 300.0
+    }
+}
+
+test "property: palettes have at most eight swatches and short hex means doubled digits" {
+    verify.property(.{ name: "palette", seed: 3, trials: 200 }) { mut t =>
+        let digits: str = "0123456789ABCDEF"
+        let text: str = ""
+        let count: u64 = t.uint_span(0, 12)
+        let same_ink: bool = true
+        for i in 0..count {
+            let short: str = "#"
+            let long: str = "#"
+            for _ in 0..3u64 {
+                let at: u64 = t.pick(16)
+                short.push(digits[at..at + 1])
+                long.push(digits[at..at + 1])
+                long.push(digits[at..at + 1])
+            }
+            if ink_for(short) != ink_for(long) { same_ink = false }
+            if i > 0 { text.push(",") }
+            text.push(short)
+            text.push(" role")
+        }
+        let swatches = parse_palette(text)
+        same_ink && swatches.len() == std.num.min(count, 8)
+    }
+}
+
+test "property: a random history never exceeds either limit" {
+    verify.property(.{ name: "limits", seed: 4, trials: 100 }) { mut t =>
+        let l = ledger(3, 5)
+        let users: Vec<str> = ["a", "b", "c"]
+        let now: u64 = NOW
+        let ok: bool = true
+        let steps: u64 = t.uint_span(1, 30)
+        for _ in 0..steps {
+            now += t.pick(4) * (DAY / 4)
+            let user: str = users[t.pick(3)].clone()
+            let before: u64 = counted(l, user, now)
+            let all: u64 = counted(l, "", now)
+            match (try l.start(user, false, .Upscale, now)) {
+                .Ok(s) => if before >= 3 || all >= 5 || s.remaining != 2 - before { ok = false }
+                .Err(.UserLimit) => if before < 3 { ok = false }
+                .Err(_) => if all < 5 || before >= 3 { ok = false }
+            }
+        }
+        ok
+    }
+}
+
+/// Generations of `user` (everyone when empty) in the 24 hours up to `now`, both ends included.
+priv fn counted(l: Ledger, user: str, now: u64) -> u64 {
+    let n: u64 = 0
+    for g in l.generations {
+        if g.created_at + DAY >= now && (user.is_empty() || g.user_id == user) { n += 1 }
+    }
+    n
+}

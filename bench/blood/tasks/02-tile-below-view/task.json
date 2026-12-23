@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "setup": {
+    "blood": [
+      {
+        "file": "placement.blood",
+        "find": "candidate.y + candidate.height <= area.y + area.height",
+        "replace": "candidate.y <= area.y + area.height"
+      }
+    ],
+    "ts": [
+      {
+        "file": "src/placement.ts",
+        "find": "candidate.y + candidate.height <= area.y + area.height",
+        "replace": "candidate.y <= area.y + area.height"
+      }
+    ]
+  }
+}

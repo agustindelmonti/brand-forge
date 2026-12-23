@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "setup": {
+    "blood": [
+      {
+        "file": "ledger.blood",
+        "find": "    if generation.count(.Pending) > 0 { return .Running }\n    if generation.count(.Ok) > 0 { .Done } else { .Failed }",
+        "replace": "    if generation.count(.Failed) > 0 { return .Failed }\n    if generation.count(.Pending) > 0 { .Running } else { .Done }"
+      }
+    ],
+    "ts": [
+      {
+        "file": "src/ledger.ts",
+        "find": "  if (generation.tiles.includes('pending')) return 'running'\n  return generation.tiles.includes('ok') ? 'done' : 'failed'",
+        "replace": "  if (generation.tiles.includes('failed')) return 'failed'\n  return generation.tiles.includes('pending') ? 'running' : 'done'"
+      }
+    ]
+  }
+}

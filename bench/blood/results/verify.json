@@ -1,0 +1,534 @@
+[
+  {
+    "lang": "blood",
+    "id": "original",
+    "kind": "equivalent",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": false
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "window-end",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": true,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "user-limit",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": true,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "global-limit",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": true,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "anyone-counts",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": true,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "anonymous",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": false,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "remaining",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": true,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "report-twice",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": false,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "early-finish",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "all-must-work",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": false,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "gap-edge",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "visible-bottom",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": true,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "prefers-near",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": true,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "ink-channels",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "nine-swatches",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": true,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "missing-mode",
+    "kind": "types",
+    "stopped": {
+      "compiler": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "unchecked-id",
+    "kind": "types",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "swapped-numbers",
+    "kind": "types",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "ignored-denial",
+    "kind": "types",
+    "stopped": {
+      "compiler": true
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "same-window",
+    "kind": "equivalent",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": false
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "same-limits",
+    "kind": "equivalent",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": false
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "same-status",
+    "kind": "equivalent",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": false
+    }
+  },
+  {
+    "lang": "blood",
+    "id": "same-distance",
+    "kind": "equivalent",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": false
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "original",
+    "kind": "equivalent",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": false
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "window-end",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": true,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "user-limit",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": true,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "global-limit",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": true,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "anyone-counts",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": true,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "anonymous",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": false,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "remaining",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": true,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "report-twice",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": false,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "early-finish",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": true,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "all-must-work",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": false,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "gap-edge",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "visible-bottom",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": true,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "prefers-near",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": true,
+      "property": true,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "ink-channels",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "nine-swatches",
+    "kind": "logic",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": true,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "missing-mode",
+    "kind": "types",
+    "stopped": {
+      "compiler": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "unchecked-id",
+    "kind": "types",
+    "stopped": {
+      "compiler": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "swapped-numbers",
+    "kind": "types",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "ignored-denial",
+    "kind": "types",
+    "stopped": {
+      "compiler": true
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "same-window",
+    "kind": "equivalent",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": false
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "same-limits",
+    "kind": "equivalent",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": false
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "same-status",
+    "kind": "equivalent",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": false
+    }
+  },
+  {
+    "lang": "ts",
+    "id": "same-distance",
+    "kind": "equivalent",
+    "stopped": {
+      "compiler": false,
+      "unit": false,
+      "property": false,
+      "model": false,
+      "hidden": false
+    }
+  }
+]

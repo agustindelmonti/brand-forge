@@ -1,0 +1,84 @@
+{
+  "kind": "feature",
+  "solution": {
+    "blood": [
+      {
+        "file": "ledger.blood",
+        "find": "created_at: u64, tiles: Vec<Tile> }",
+        "replace": "created_at: u64, tiles: Vec<Tile>, key: Option<str> = .None, remaining: u64 = 0 }"
+      },
+      {
+        "file": "ledger.blood",
+        "find": "pub enum Denied { Anonymous, UserLimit, GlobalLimit }",
+        "replace": "pub enum Denied { Anonymous, UserLimit, GlobalLimit, Conflict }"
+      },
+      {
+        "file": "ledger.blood",
+        "find": "/// Checks the quota and records the generation in one step.",
+        "replace": "/// The answer already given to this user's `key`, if its generation is still inside the window.\npub fn Ledger.replay(ledger: Ledger, user_id: str, anonymous: bool, mode: Mode, now: u64, key: str) -> Option<Started> fails { Denied } {\n    if anonymous { fail .Anonymous }\n    for g in ledger.generations {\n        if g.user_id != user_id || !counts_at(g, now) { continue }\n        let .Some(used) = g.key else { continue }\n        if used != key { continue }\n        if g.mode != mode { fail .Conflict }\n        return .Some(Started { id: g.id, tiles: g.tiles.len(), remaining: g.remaining })\n    }\n    .None\n}\n\n/// Checks the quota and records the generation in one step."
+      },
+      {
+        "file": "ledger.blood",
+        "find": "    ledger.generations.push(Generation { id, user_id: user_id.clone(), mode, created_at: now, tiles })\n    Started { id, tiles: count, remaining: ledger.limits.per_user - mine - 1 }",
+        "replace": "    let remaining: u64 = ledger.limits.per_user - mine - 1\n    ledger.generations.push(Generation { id, user_id: user_id.clone(), mode, created_at: now, tiles, remaining })\n    Started { id, tiles: count, remaining }"
+      },
+      {
+        "file": "server.blood",
+        "find": "@std.Json(rename: \"nowMs\") now_ms: u64,",
+        "replace": "@std.Json(rename: \"nowMs\") now_ms: u64,\n    @std.Json(rename: \"idempotencyKey\") key: Option<str> = .None,"
+      },
+      {
+        "file": "server.blood",
+        "find": "        let result: Result<Started, Denied> = std.sync.Shared.with_mutex(state, { mut l =>\n            try l.start(b.user_id, b.anonymous, b.mode, b.now_ms)\n        })\n        match result {\n            .Ok(s) => http.Response.json(201, StartReply { id: s.id, tiles: s.tiles, remaining: s.remaining }),",
+        "replace": "        let result: Result<(bool, Started), Denied> = std.sync.Shared.with_mutex(state, { mut l =>\n            try start_once(mut l, b)\n        })\n        match result {\n            .Ok(r) => http.Response.json(if r.0 { 200 } else { 201 }, StartReply { id: r.1.id, tiles: r.1.tiles, remaining: r.1.remaining }),\n            .Err(.Conflict) => error(409, \"idempotency_conflict\"),"
+      },
+      {
+        "file": "server.blood",
+        "find": "service Engine {",
+        "replace": "/// Whether the answer is a replay, and the answer.\npriv fn start_once(mut l: Ledger, b: StartBody) -> (bool, Started) fails { Denied } {\n    if b.key is .Some(key) {\n        if l.replay(b.user_id, b.anonymous, b.mode, b.now_ms, key)? is .Some(earlier) { return (true, earlier) }\n    }\n    let started: Started = l.start(b.user_id, b.anonymous, b.mode, b.now_ms)?\n    l.generations[started.id - 1].key = b.key.clone()\n    (false, started)\n}\n\nservice Engine {"
+      }
+    ],
+    "ts": [
+      {
+        "file": "src/ledger.ts",
+        "find": "  tiles: ('pending' | 'ok' | 'failed')[]\n",
+        "replace": "  tiles: ('pending' | 'ok' | 'failed')[]\n  key: string | null\n  remaining: number\n"
+      },
+      {
+        "file": "src/ledger.ts",
+        "find": "  | { kind: 'started'; id: number; tiles: number; remaining: number }",
+        "replace": "  | { kind: 'started' | 'replayed'; id: number; tiles: number; remaining: number }"
+      },
+      {
+        "file": "src/ledger.ts",
+        "find": "reason: 'anonymous' | 'user_limit' | 'global_limit' }",
+        "replace": "reason: 'anonymous' | 'user_limit' | 'global_limit' | 'idempotency_conflict' }"
+      },
+      {
+        "file": "src/ledger.ts",
+        "find": "mode: Mode, now: number): StartResult {\n  if (anonymous) return { kind: 'denied', reason: 'anonymous' }\n",
+        "replace": "mode: Mode, now: number, key: string | null = null): StartResult {\n  if (anonymous) return { kind: 'denied', reason: 'anonymous' }\n  const earlier = key === null ? undefined : ledger.generations.find(g => g.userId === userId && g.key === key && countsAt(g, now))\n  if (earlier && earlier.mode !== mode) return { kind: 'denied', reason: 'idempotency_conflict' }\n  if (earlier) return { kind: 'replayed', id: earlier.id, tiles: earlier.tiles.length, remaining: earlier.remaining }\n"
+      },
+      {
+        "file": "src/ledger.ts",
+        "find": "  ledger.generations.push({ id, userId, mode, createdAt: now, tiles: Array(tiles).fill('pending') })\n  return { kind: 'started', id, tiles, remaining: ledger.limits.perUser - mine - 1 }",
+        "replace": "  const remaining = ledger.limits.perUser - mine - 1\n  ledger.generations.push({ id, userId, mode, createdAt: now, tiles: Array(tiles).fill('pending'), key, remaining })\n  return { kind: 'started', id, tiles, remaining }"
+      },
+      {
+        "file": "src/server.ts",
+        "find": "oneOf<Mode>(o.mode, MODES), int(o.nowMs))",
+        "replace": "oneOf<Mode>(o.mode, MODES), int(o.nowMs), optional(o.idempotencyKey, str))"
+      },
+      {
+        "file": "src/server.ts",
+        "find": "return error(result.reason === 'anonymous' ? 403 : 429, result.reason)",
+        "replace": "return error({ anonymous: 403, user_limit: 429, global_limit: 429, idempotency_conflict: 409 }[result.reason], result.reason)"
+      },
+      {
+        "file": "src/server.ts",
+        "find": "return { status: 201, body: { id: result.id",
+        "replace": "return { status: result.kind === 'replayed' ? 200 : 201, body: { id: result.id"
+      }
+    ]
+  }
+}

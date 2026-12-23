@@ -1,0 +1,102 @@
+namespace forge
+
+@derive(Copy, Eq, Show, std.Json)
+pub enum Mode {
+    @std.Json(rename: "grid") Grid,
+    @std.Json(rename: "variation") Variation,
+    @std.Json(rename: "upscale") Upscale,
+}
+
+@derive(Copy, Eq, Show, std.Json)
+pub enum Status {
+    @std.Json(rename: "running") Running,
+    @std.Json(rename: "done") Done,
+    @std.Json(rename: "failed") Failed,
+}
+
+@derive(Copy, Eq, Show)
+pub enum Tile { Pending, Ok, Failed }
+
+@derive(Copy)
+pub struct Limits { per_user: u64, global: u64 }
+
+@derive(Eq, Show)
+pub struct Generation { id: u64, user_id: str, mode: Mode, created_at: u64, tiles: Vec<Tile> }
+
+pub struct Ledger { limits: Limits, generations: Vec<Generation> }
+
+@derive(Copy, Eq, Show)
+pub struct Started { id: u64, tiles: u64, remaining: u64 }
+
+@derive(Copy, Eq, Show)
+pub enum Denied { Anonymous, UserLimit, GlobalLimit }
+
+@derive(Copy, Eq, Show)
+pub enum Rejected { NotFound, BadPosition, AlreadyReported }
+
+priv const DAY_MS: u64 = 24 * 60 * 60 * 1000
+
+pub fn Ledger.new(limits: Limits) -> Ledger {
+    Ledger { limits, generations: [] }
+}
+
+pub fn tiles_for(mode: Mode) -> u64 {
+    match mode {
+        .Grid | .Variation => 4,
+        .Upscale => 1,
+    }
+}
+
+/// A generation counts toward the quota for 24 hours, both ends included.
+priv fn counts_at(generation: Generation, now: u64) -> bool {
+    generation.created_at + DAY_MS >= now
+}
+
+/// Checks the quota and records the generation in one step.
+pub fn Ledger.start(mut ledger: Ledger, user_id: str, anonymous: bool, mode: Mode, now: u64) -> Started fails { Denied } {
+    if anonymous { fail .Anonymous }
+    let mine: u64 = 0
+    let all: u64 = 0
+    for generation in ledger.generations {
+        if !counts_at(generation, now) { continue }
+        all += 1
+        if generation.user_id == user_id { mine += 1 }
+    }
+    if mine >= ledger.limits.per_user { fail .UserLimit }
+    if all >= ledger.limits.global { fail .GlobalLimit }
+    let id: u64 = ledger.generations.len() + 1
+    let count: u64 = tiles_for(mode)
+    let tiles: Vec<Tile> = []
+    for _ in 0..count { tiles.push(.Pending) }
+    ledger.generations.push(Generation { id, user_id: user_id.clone(), mode, created_at: now, tiles })
+    Started { id, tiles: count, remaining: ledger.limits.per_user - mine - 1 }
+}
+
+pub fn Ledger.find(ledger: Ledger, id: u64) -> Option<Generation> {
+    if id == 0 { return .None }
+    ledger.generations.get_cloned(id - 1)
+}
+
+/// Records the result of one tile. Each tile is reported exactly once.
+pub fn Ledger.report(mut ledger: Ledger, id: u64, position: u64, ok: bool) -> Generation fails { Rejected } {
+    if id == 0 || id > ledger.generations.len() { fail .NotFound }
+    let at: u64 = id - 1
+    if position >= ledger.generations[at].tiles.len() { fail .BadPosition }
+    if ledger.generations[at].tiles[position] != .Pending { fail .AlreadyReported }
+    ledger.generations[at].tiles[position] = if ok { .Ok } else { .Failed }
+    ledger.generations[at].clone()
+}
+
+pub fn Generation.count(generation: Generation, tile: Tile) -> u64 {
+    let n: u64 = 0
+    for t in generation.tiles {
+        if t == tile { n += 1 }
+    }
+    n
+}
+
+/// Running until every tile is reported; then done if at least one tile worked.
+pub fn Generation.status(generation: Generation) -> Status {
+    if generation.count(.Pending) > 0 { return .Running }
+    if generation.count(.Ok) > 0 { .Done } else { .Failed }
+}

@@ -1,0 +1,176 @@
+namespace forge
+
+@derive(std.Json)
+priv struct PlacementBody {
+    anchor: Point,
+    size: Size,
+    obstacles: Vec<Rect>,
+    @std.Json(rename: "visibleArea") visible_area: Option<Rect> = .None,
+}
+
+@derive(std.Json)
+priv struct PaletteBody { text: str }
+
+@derive(std.Json)
+priv struct PaletteReply { swatches: Vec<Swatch> }
+
+@derive(std.Json)
+priv struct PromptBody { brand: Brand, kind: AssetKind, direction: str, mode: Mode }
+
+@derive(std.Json)
+priv struct PromptReply { prompt: str }
+
+@derive(std.Json)
+priv struct StartBody {
+    @std.Json(rename: "userId") user_id: str,
+    anonymous: bool,
+    mode: Mode,
+    @std.Json(rename: "nowMs") now_ms: u64,
+}
+
+@derive(std.Json)
+priv struct StartReply { id: u64, tiles: u64, remaining: u64 }
+
+@derive(std.Json)
+priv struct TileBody { position: u64, ok: bool }
+
+@derive(std.Json)
+priv struct GenerationReply { id: u64, status: Status, ok: u64, failed: u64 }
+
+@derive(std.Json)
+priv struct HealthReply { ok: bool }
+
+@derive(std.Json)
+priv struct ErrorReply { error: str }
+
+priv struct Invalid {}
+
+priv fn error(status: u16, code: str) -> http.Response {
+    http.Response.json(status, ErrorReply { error: code.clone() })
+}
+
+priv fn body<T: std.Json>(req: http.Request) -> T fails { Invalid } {
+    let text: str = std.text.from_utf8_slice(req.body_bytes()) catch { std.Malformed { .. } => fail Invalid {} }
+    std.json.decode<T>(text) catch { _ => fail Invalid {} }
+}
+
+priv fn view_of(generation: Generation) -> http.Response {
+    http.Response.json(200, GenerationReply {
+        id: generation.id,
+        status: generation.status(),
+        ok: generation.count(.Ok),
+        failed: generation.count(.Failed),
+    })
+}
+
+priv fn path_id(req: http.Request) -> u64 {
+    std.num.parse_u64(req.param(0) ?? "") ?? 0
+}
+
+priv fn placement(req: http.Request) -> http.Response fails { Invalid } {
+    let b: PlacementBody = body<PlacementBody>(req)?
+    http.Response.json(200, find_free_position(b.anchor, b.size, b.obstacles, b.visible_area))
+}
+
+priv fn palette(req: http.Request) -> http.Response fails { Invalid } {
+    let b: PaletteBody = body<PaletteBody>(req)?
+    http.Response.json(200, PaletteReply { swatches: parse_palette(b.text) })
+}
+
+priv fn prompt(req: http.Request) -> http.Response fails { Invalid } {
+    let b: PromptBody = body<PromptBody>(req)?
+    http.Response.json(200, PromptReply { prompt: build_prompt(b.brand, b.kind, b.direction, b.mode) })
+}
+
+service Engine {
+    fn start(b: StartBody) -> http.Response
+    fn find(id: u64) -> http.Response
+    fn report(id: u64, b: TileBody) -> http.Response
+}
+
+priv fn new_state(limits: Limits) -> std.sync.Shared<std.sync.Mutex<Ledger>> {
+    std.sync.Shared.new_mutex<Ledger>(Ledger.new(limits))
+}
+
+layer EngineInMemory(limits: Limits): Engine {
+    let state: std.sync.Shared<std.sync.Mutex<Ledger>> = new_state(limits)
+
+    fn start(b: StartBody) -> http.Response {
+        let result: Result<Started, Denied> = std.sync.Shared.with_mutex(state, { mut l =>
+            try l.start(b.user_id, b.anonymous, b.mode, b.now_ms)
+        })
+        match result {
+            .Ok(s) => http.Response.json(201, StartReply { id: s.id, tiles: s.tiles, remaining: s.remaining }),
+            .Err(.Anonymous) => error(403, "anonymous"),
+            .Err(.UserLimit) => error(429, "user_limit"),
+            .Err(.GlobalLimit) => error(429, "global_limit"),
+        }
+    }
+
+    fn find(id: u64) -> http.Response {
+        let found: Option<Generation> = std.sync.Shared.with_mutex(state, { mut l => l.find(id) })
+        match found {
+            .Some(generation) => view_of(generation),
+            .None => error(404, "not_found"),
+        }
+    }
+
+    fn report(id: u64, b: TileBody) -> http.Response {
+        let result: Result<Generation, Rejected> = std.sync.Shared.with_mutex(state, { mut l =>
+            try l.report(id, b.position, b.ok)
+        })
+        match result {
+            .Ok(generation) => view_of(generation),
+            .Err(.NotFound) => error(404, "not_found"),
+            .Err(.BadPosition) => error(400, "bad_position"),
+            .Err(.AlreadyReported) => error(409, "already_reported"),
+        }
+    }
+}
+
+priv fn answer(req: http.Request) -> http.Response needs { Engine } fails { Invalid } {
+    match req.route_id {
+        0 => http.Response.json(200, HealthReply { ok: true })
+        1 => placement(req)?
+        2 => palette(req)?
+        3 => prompt(req)?
+        4 => Engine.start(body<StartBody>(req)?)
+        5 => Engine.find(path_id(req))
+        6 => Engine.report(path_id(req), body<TileBody>(req)?)
+        _ => error(404, "not_found")
+    }
+}
+
+layer Api: http.App needs { Engine } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/health", 0)?
+        b.add(.Post, "/placement", 1)?
+        b.add(.Post, "/palette/parse", 2)?
+        b.add(.Post, "/prompt", 3)?
+        b.add(.Post, "/generations", 4)?
+        b.add(.Get, "/generations/{id}", 5)?
+        b.add(.Post, "/generations/{id}/tiles", 6)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        answer(req) catch { Invalid {} => error(400, "invalid_request") }
+    }
+}
+
+priv fn setting(name: str, fallback: u64) -> u64 needs { std.sys.Env } {
+    let .Some(text) = std.sys.Env.var(name) else { return fallback }
+    std.num.parse_u64(text) ?? fallback
+}
+
+pub fn main() fails { std.sys.IoError, http.RouteConflict } {
+    provide { std.sys.Host } {
+        let limits = Limits {
+            per_user: setting("DAILY_LIMIT_PER_USER", 5),
+            global: setting("DAILY_LIMIT_GLOBAL", 60),
+        }
+        let port: u16 = setting("PORT", 8080).to_u16()
+        provide { EngineInMemory(limits), Api } {
+            http.serve(port)?
+        }
+    }
+}

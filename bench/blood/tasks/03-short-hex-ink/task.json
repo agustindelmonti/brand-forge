@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "setup": {
+    "blood": [
+      {
+        "file": "palette.blood",
+        "find": "(hex_value(hex.byte(1 + index)) ?? 0) * 17",
+        "replace": "(hex_value(hex.byte(1)) ?? 0) * 17"
+      }
+    ],
+    "ts": [
+      {
+        "file": "src/palette.ts",
+        "find": "[...digits].map(d => d + d).join('')",
+        "replace": "digits.charAt(0).repeat(6)"
+      }
+    ]
+  }
+}

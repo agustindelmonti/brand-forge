@@ -1,0 +1,58 @@
+{
+  "kind": "feature",
+  "overrides": [
+    "palette: parses hex colors, roles and ink",
+    "palette: ink follows luminance"
+  ],
+  "solution": {
+    "blood": [
+      {
+        "file": "palette.blood",
+        "find": "pub struct Swatch { hex: str, role: str, ink: str }",
+        "replace": "pub struct Swatch { hex: str, role: str, ink: str, contrast: f64 }"
+      },
+      {
+        "file": "palette.blood",
+        "find": "pub fn ink_for(hex: str) -> str {\n    let short: bool = hex.len() == 4\n    let luminance: f64 = 0.2126 * channel(hex, 0, short) + 0.7152 * channel(hex, 1, short)\n        + 0.0722 * channel(hex, 2, short)\n    if luminance > 0.55 { \"#0B0B0F\" } else { \"#FFFFFF\" }\n}",
+        "replace": "pub fn ink_for(hex: str) -> str {\n    if contrast(hex, \"#0B0B0F\") >= contrast(hex, \"#FFFFFF\") { \"#0B0B0F\" } else { \"#FFFFFF\" }\n}\n\npriv fn linear_channel(c: f64) -> f64 {\n    if c <= 0.04045 { c / 12.92 } else { std.f64.pow((c + 0.055) / 1.055, 2.4) }\n}\n\npriv fn luminance(hex: str) -> f64 {\n    let short: bool = hex.len() == 4\n    0.2126 * linear_channel(channel(hex, 0, short)) + 0.7152 * linear_channel(channel(hex, 1, short))\n        + 0.0722 * linear_channel(channel(hex, 2, short))\n}\n\npub fn contrast(a: str, b: str) -> f64 {\n    let la: f64 = luminance(a)\n    let lb: f64 = luminance(b)\n    if la > lb { (la + 0.05) / (lb + 0.05) } else { (lb + 0.05) / (la + 0.05) }\n}"
+      },
+      {
+        "file": "palette.blood",
+        "find": "        swatches.push(Swatch { hex, role: rest.trim().clone(), ink })",
+        "replace": "        let ratio: f64 = std.f64.floor(contrast(hex, ink) * 100.0 + 0.5) / 100.0\n        swatches.push(Swatch { hex, role: rest.trim().clone(), ink, contrast: ratio })"
+      },
+      {
+        "file": "engine_tests.blood",
+        "find": "    assert swatches[0] == Swatch { hex: \"#0F172A\", role: \"base\", ink: \"#FFFFFF\" }\n    assert swatches[1] == Swatch { hex: \"#2C5\", role: \"acento\", ink: \"#0B0B0F\" }",
+        "replace": "    assert swatches[0].ink == \"#FFFFFF\"\n    assert swatches[1].ink == \"#0B0B0F\""
+      }
+    ],
+    "ts": [
+      {
+        "file": "src/palette.ts",
+        "find": "ink: string }",
+        "replace": "ink: string; contrast: number }"
+      },
+      {
+        "file": "src/palette.ts",
+        "find": "export function inkFor(hex: string): string {\n",
+        "replace": "export function inkFor(hex: string): string {\n  return contrast(hex, '#0B0B0F') >= contrast(hex, '#FFFFFF') ? '#0B0B0F' : '#FFFFFF'\n}\n\nexport function contrast(a: string, b: string): number {\n  const [la, lb] = [luminance(a), luminance(b)]\n  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)\n}\n\nfunction luminance(hex: string): number {\n"
+      },
+      {
+        "file": "src/palette.ts",
+        "find": "  const channel = (at: number) => parseInt(full.slice(at, at + 2), 16) / 255\n  const luminance = 0.2126",
+        "replace": "  const channel = (at: number) => {\n    const v = parseInt(full.slice(at, at + 2), 16) / 255\n    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4\n  }\n  return 0.2126"
+      },
+      {
+        "file": "src/palette.ts",
+        "find": "  return luminance > 0.55 ? '#0B0B0F' : '#FFFFFF'\n",
+        "replace": ""
+      },
+      {
+        "file": "src/palette.ts",
+        "find": "    swatches.push({ hex: hex.toUpperCase(), role, ink: inkFor(hex) })",
+        "replace": "    const ink = inkFor(hex)\n    swatches.push({ hex: hex.toUpperCase(), role, ink, contrast: Math.round(contrast(hex, ink) * 100) / 100 })"
+      }
+    ]
+  }
+}

@@ -1,0 +1,332 @@
+[
+  {
+    "id": "window-end",
+    "kind": "logic",
+    "what": "the 24-hour window leaves out its last millisecond",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "generation.created_at + DAY_MS >= now",
+      "replace": "generation.created_at + DAY_MS > now"
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "generation.createdAt >= now - DAY_MS",
+      "replace": "generation.createdAt > now - DAY_MS"
+    }
+  },
+  {
+    "id": "user-limit",
+    "kind": "logic",
+    "what": "one generation too many per user",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "mine >= ledger.limits.per_user",
+      "replace": "mine > ledger.limits.per_user"
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "mine >= ledger.limits.perUser",
+      "replace": "mine > ledger.limits.perUser"
+    }
+  },
+  {
+    "id": "global-limit",
+    "kind": "logic",
+    "what": "one generation too many overall",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "all >= ledger.limits.global",
+      "replace": "all > ledger.limits.global"
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "all >= ledger.limits.global",
+      "replace": "all > ledger.limits.global"
+    }
+  },
+  {
+    "id": "anyone-counts",
+    "kind": "logic",
+    "what": "other people's generations use up your quota",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "if generation.user_id == user_id { mine += 1 }",
+      "replace": "mine += 1"
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "if (generation.userId === userId) mine++",
+      "replace": "mine++"
+    }
+  },
+  {
+    "id": "anonymous",
+    "kind": "logic",
+    "what": "anonymous users can generate",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "    if anonymous { fail .Anonymous }\n",
+      "replace": ""
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "  if (anonymous) return { kind: 'denied', reason: 'anonymous' }\n",
+      "replace": ""
+    }
+  },
+  {
+    "id": "remaining",
+    "kind": "logic",
+    "what": "remaining forgets the generation just started",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "ledger.limits.per_user - mine - 1",
+      "replace": "ledger.limits.per_user - mine"
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "ledger.limits.perUser - mine - 1",
+      "replace": "ledger.limits.perUser - mine"
+    }
+  },
+  {
+    "id": "report-twice",
+    "kind": "logic",
+    "what": "a tile can be reported again",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "    if ledger.generations[at].tiles[position] != .Pending { fail .AlreadyReported }\n",
+      "replace": ""
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "  if (tile !== 'pending') return { kind: 'rejected', reason: 'already_reported' }\n",
+      "replace": ""
+    }
+  },
+  {
+    "id": "early-finish",
+    "kind": "logic",
+    "what": "finishes before every tile is reported",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "    if generation.count(.Pending) > 0 { return .Running }",
+      "replace": "    if generation.count(.Pending) > 1 { return .Running }"
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "generation.tiles.includes('pending')",
+      "replace": "generation.tiles.filter(tile => tile === 'pending').length > 1"
+    }
+  },
+  {
+    "id": "all-must-work",
+    "kind": "logic",
+    "what": "one failed tile fails the generation",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "if generation.count(.Ok) > 0 { .Done } else { .Failed }",
+      "replace": "if generation.count(.Failed) == 0 { .Done } else { .Failed }"
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "return generation.tiles.includes('ok') ? 'done' : 'failed'",
+      "replace": "return generation.tiles.includes('failed') ? 'failed' : 'done'"
+    }
+  },
+  {
+    "id": "gap-edge",
+    "kind": "logic",
+    "what": "touching the gap counts as a collision",
+    "blood": {
+      "file": "placement.blood",
+      "find": "candidate.x < obstacle.x + obstacle.width + GAP",
+      "replace": "candidate.x <= obstacle.x + obstacle.width + GAP"
+    },
+    "ts": {
+      "file": "src/placement.ts",
+      "find": "candidate.x < obstacle.x + obstacle.width + GAP",
+      "replace": "candidate.x <= obstacle.x + obstacle.width + GAP"
+    }
+  },
+  {
+    "id": "visible-bottom",
+    "kind": "logic",
+    "what": "the visible area ignores its bottom edge",
+    "blood": {
+      "file": "placement.blood",
+      "find": "\n        && candidate.y + candidate.height <= area.y + area.height",
+      "replace": ""
+    },
+    "ts": {
+      "file": "src/placement.ts",
+      "find": " &&\n    candidate.y + candidate.height <= area.y + area.height",
+      "replace": ""
+    }
+  },
+  {
+    "id": "prefers-near",
+    "kind": "logic",
+    "what": "ignores the visible area",
+    "blood": {
+      "file": "placement.blood",
+      "find": "nearest_visible ?? nearest\n",
+      "replace": "nearest\n"
+    },
+    "ts": {
+      "file": "src/placement.ts",
+      "find": "return nearestVisible ?? nearest",
+      "replace": "return nearest"
+    }
+  },
+  {
+    "id": "ink-channels",
+    "kind": "logic",
+    "what": "red and blue weights swapped",
+    "blood": {
+      "file": "palette.blood",
+      "find": "0.2126 * channel(hex, 0, short) + 0.7152 * channel(hex, 1, short)\n        + 0.0722 * channel(hex, 2, short)",
+      "replace": "0.0722 * channel(hex, 0, short) + 0.7152 * channel(hex, 1, short)\n        + 0.2126 * channel(hex, 2, short)"
+    },
+    "ts": {
+      "file": "src/palette.ts",
+      "find": "0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)",
+      "replace": "0.0722 * channel(0) + 0.7152 * channel(2) + 0.2126 * channel(4)"
+    }
+  },
+  {
+    "id": "nine-swatches",
+    "kind": "logic",
+    "what": "accepts a ninth swatch",
+    "blood": {
+      "file": "palette.blood",
+      "find": "MAX_SWATCHES: u64 = 8",
+      "replace": "MAX_SWATCHES: u64 = 9"
+    },
+    "ts": {
+      "file": "src/palette.ts",
+      "find": "MAX_SWATCHES = 8",
+      "replace": "MAX_SWATCHES = 9"
+    }
+  },
+  {
+    "id": "missing-mode",
+    "kind": "types",
+    "what": "forgets a mode",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "        .Upscale => 1,\n",
+      "replace": ""
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "    case 'upscale':\n      return 1\n",
+      "replace": ""
+    }
+  },
+  {
+    "id": "unchecked-id",
+    "kind": "types",
+    "what": "does not check that the generation exists",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "    if id == 0 || id > ledger.generations.len() { fail .NotFound }\n",
+      "replace": ""
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "  if (!generation) return { kind: 'rejected', reason: 'not_found' }\n",
+      "replace": ""
+    }
+  },
+  {
+    "id": "swapped-numbers",
+    "kind": "types",
+    "what": "id and position swapped at the call",
+    "blood": {
+      "file": "server.blood",
+      "find": "l.report(id, b.position, b.ok)",
+      "replace": "l.report(b.position, id, b.ok)"
+    },
+    "ts": {
+      "file": "src/server.ts",
+      "find": "report(ledger, Number(match[1]), int(o.position), bool(o.ok))",
+      "replace": "report(ledger, int(o.position), Number(match[1]), bool(o.ok))"
+    }
+  },
+  {
+    "id": "ignored-denial",
+    "kind": "types",
+    "what": "an unhandled reason to refuse",
+    "blood": {
+      "file": "server.blood",
+      "find": "            .Err(.GlobalLimit) => error(429, \"global_limit\"),\n",
+      "replace": ""
+    },
+    "ts": {
+      "file": "src/server.ts",
+      "find": "already_reported: 409 }",
+      "replace": "}"
+    }
+  },
+  {
+    "id": "same-window",
+    "kind": "equivalent",
+    "what": "window written the other way round",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "generation.created_at + DAY_MS >= now",
+      "replace": "!(generation.created_at + DAY_MS < now)"
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "generation.createdAt >= now - DAY_MS",
+      "replace": "!(generation.createdAt < now - DAY_MS)"
+    }
+  },
+  {
+    "id": "same-limits",
+    "kind": "equivalent",
+    "what": "limits compared the other way round",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "all >= ledger.limits.global",
+      "replace": "ledger.limits.global <= all"
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "all >= ledger.limits.global",
+      "replace": "ledger.limits.global <= all"
+    }
+  },
+  {
+    "id": "same-status",
+    "kind": "equivalent",
+    "what": "status counts failures instead",
+    "blood": {
+      "file": "ledger.blood",
+      "find": "if generation.count(.Ok) > 0 { .Done } else { .Failed }",
+      "replace": "if generation.count(.Failed) == generation.tiles.len() { .Failed } else { .Done }"
+    },
+    "ts": {
+      "file": "src/ledger.ts",
+      "find": "return generation.tiles.includes('ok') ? 'done' : 'failed'",
+      "replace": "return generation.tiles.every(tile => tile === 'failed') ? 'failed' : 'done'"
+    }
+  },
+  {
+    "id": "same-distance",
+    "kind": "equivalent",
+    "what": "distance computed from the candidate",
+    "blood": {
+      "file": "placement.blood",
+      "find": "offset_x * offset_x + offset_y * offset_y",
+      "replace": "offset_y * offset_y + offset_x * offset_x"
+    },
+    "ts": {
+      "file": "src/placement.ts",
+      "find": "offsetX * offsetX + offsetY * offsetY",
+      "replace": "offsetY * offsetY + offsetX * offsetX"
+    }
+  }
+]

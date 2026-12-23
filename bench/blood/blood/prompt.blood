@@ -1,0 +1,58 @@
+namespace forge
+
+@derive(Copy, std.Json)
+pub enum AssetKind {
+    @std.Json(rename: "logo") Logo,
+    @std.Json(rename: "icon") Icon,
+    @std.Json(rename: "pattern") Pattern,
+    @std.Json(rename: "mockup") Mockup,
+    @std.Json(rename: "social") Social,
+}
+
+@derive(std.Json)
+pub struct Brand {
+    name: str,
+    pitch: Option<str> = .None,
+    style: Option<str> = .None,
+    industry: Option<str> = .None,
+    audience: Option<str> = .None,
+    personality: Option<Vec<str>> = .None,
+    colors: Option<str> = .None,
+    avoid: Option<str> = .None,
+}
+
+priv fn template(kind: AssetKind) -> str {
+    match kind {
+        .Logo => "A distinctive, minimal logo mark for a startup.",
+        .Icon => "A square app icon for a startup, bold simple shape.",
+        .Pattern => "A seamless brand pattern made from simple geometric shapes.",
+        .Mockup => "A realistic brand mockup with studio lighting.",
+        .Social => "A social media launch post graphic for the brand.",
+    }
+}
+
+priv fn add(mut out: str, label: str, value: Option<str>) {
+    if value is .Some(text) {
+        if !text.is_empty() { out.push(" $label: $text.") }
+    }
+}
+
+pub fn build_prompt(brand: Brand, kind: AssetKind, direction: str, mode: Mode) -> str {
+    if mode == .Upscale {
+        return "Recreate this exact image at higher resolution with crisp edges and more detail."
+    }
+    let out: str = if mode == .Variation { "Create a fresh variation of the reference image. " } else { "" }
+    out.push(template(kind))
+    out.push(" Brand name: \"${brand.name}\".")
+    add(mut out, "Industry", brand.industry)
+    add(mut out, "What the startup does", brand.pitch)
+    add(mut out, "Target audience", brand.audience)
+    if brand.personality is .Some(traits) {
+        if !traits.is_empty() { out.push(" Brand personality: ${std.text.join(traits, ", ")}.") }
+    }
+    add(mut out, "Visual style", brand.style)
+    add(mut out, "Color direction", brand.colors)
+    add(mut out, "Avoid", brand.avoid)
+    out.push(" Direction: $direction.")
+    out
+}

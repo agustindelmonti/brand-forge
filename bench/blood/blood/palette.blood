@@ -1,0 +1,70 @@
+namespace forge
+
+@derive(Eq, Show, std.Json)
+pub struct Swatch { hex: str, role: str, ink: str }
+
+priv const MAX_SWATCHES: u64 = 8
+
+priv fn hex_value(b: u8) -> Option<u64> {
+    if b >= '0' && b <= '9' { return .Some((b - '0').to_u64()) }
+    if b >= 'a' && b <= 'f' { return .Some((b - 'a').to_u64() + 10) }
+    if b >= 'A' && b <= 'F' { return .Some((b - 'A').to_u64() + 10) }
+    .None
+}
+
+priv fn is_word_char(b: u8) -> bool {
+    (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_'
+}
+
+priv fn ends_word(text: str, at: u64) -> bool {
+    at >= text.len() || !is_word_char(text.byte(at))
+}
+
+@derive(Copy)
+priv struct HexSpan { start: u64, end: u64 }
+
+/// The first `#RGB` or `#RRGGBB` in `part` that is not followed by another word character.
+priv fn find_hex(part: str) -> Option<HexSpan> {
+    for start in 0..part.len() {
+        if part.byte(start) != '#' { continue }
+        let digits: u64 = 0
+        while digits < 6 && start + 1 + digits < part.len() && hex_value(part.byte(start + 1 + digits)).is_some() {
+            digits += 1
+        }
+        if digits >= 6 && ends_word(part, start + 7) { return .Some(HexSpan { start, end: start + 7 }) }
+        if digits >= 3 && ends_word(part, start + 4) { return .Some(HexSpan { start, end: start + 4 }) }
+    }
+    .None
+}
+
+/// Black or white text, whichever reads better on the swatch. `hex` is `#RGB` or `#RRGGBB`.
+pub fn ink_for(hex: str) -> str {
+    let short: bool = hex.len() == 4
+    let luminance: f64 = 0.2126 * channel(hex, 0, short) + 0.7152 * channel(hex, 1, short)
+        + 0.0722 * channel(hex, 2, short)
+    if luminance > 0.55 { "#0B0B0F" } else { "#FFFFFF" }
+}
+
+/// Red, green or blue (`index` 0, 1 or 2) as a share of 255.
+priv fn channel(hex: str, index: u64, short: bool) -> f64 {
+    let value: u64 = if short {
+        (hex_value(hex.byte(1 + index)) ?? 0) * 17
+    } else {
+        (hex_value(hex.byte(1 + index * 2)) ?? 0) * 16 + (hex_value(hex.byte(2 + index * 2)) ?? 0)
+    }
+    value.to_f64() / 255.0
+}
+
+pub fn parse_palette(text: str) -> Vec<Swatch> {
+    let swatches: Vec<Swatch> = []
+    for part in text.split(",") {
+        if swatches.len() == MAX_SWATCHES { break }
+        let .Some(span) = find_hex(part) else { continue }
+        let hex: str = std.text.upper(part[span.start..span.end].clone())
+        let rest: str = part[0..span.start].clone()
+        rest.push(part[span.end..part.len()])
+        let ink: str = ink_for(hex)
+        swatches.push(Swatch { hex, role: rest.trim().clone(), ink })
+    }
+    swatches
+}

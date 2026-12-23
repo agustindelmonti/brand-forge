@@ -1,0 +1,42 @@
+{
+  "kind": "feature",
+  "solution": {
+    "blood": [
+      {
+        "file": "arrow.blood",
+        "create": "namespace forge\n\n@derive(Copy, std.Json)\npub struct Arrow { x1: f64, y1: f64, x2: f64, y2: f64 }\n\npriv fn center(box: Rect) -> Point { Point { x: box.x + box.width / 2.0, y: box.y + box.height / 2.0 } }\n\n/// Where the segment from the center of `box` toward `target` leaves its border.\npriv fn exit_point(box: Rect, target: Point) -> Point {\n    let c: Point = center(box)\n    let dx: f64 = target.x - c.x\n    let dy: f64 = target.y - c.y\n    if dx == 0.0 && dy == 0.0 { return c }\n    let scale: f64 = if dx == 0.0 {\n        box.height / 2.0 / std.f64.abs(dy)\n    } else if dy == 0.0 {\n        box.width / 2.0 / std.f64.abs(dx)\n    } else {\n        std.f64.min(box.width / 2.0 / std.f64.abs(dx), box.height / 2.0 / std.f64.abs(dy))\n    }\n    Point { x: c.x + dx * scale, y: c.y + dy * scale }\n}\n\npub fn arrow_between(from_box: Rect, to_box: Rect) -> Arrow {\n    let a: Point = exit_point(from_box, center(to_box))\n    let b: Point = exit_point(to_box, center(from_box))\n    let length: f64 = std.f64.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y))\n    if length == 0.0 { return Arrow { x1: a.x, y1: a.y, x2: b.x, y2: b.y } }\n    let ux: f64 = (b.x - a.x) / length * 6.0\n    let uy: f64 = (b.y - a.y) / length * 6.0\n    Arrow { x1: a.x + ux, y1: a.y + uy, x2: b.x - ux, y2: b.y - uy }\n}\n"
+      },
+      {
+        "file": "server.blood",
+        "find": "@derive(std.Json)\npriv struct PaletteBody",
+        "replace": "@derive(std.Json)\npriv struct ArrowBody { @std.Json(rename: \"from\") source: Rect, @std.Json(rename: \"to\") target: Rect }\n\npriv fn arrow(req: http.Request) -> http.Response fails { Invalid } {\n    let b: ArrowBody = body<ArrowBody>(req)?\n    http.Response.json(200, arrow_between(b.source, b.target))\n}\n\n@derive(std.Json)\npriv struct PaletteBody"
+      },
+      {
+        "file": "server.blood",
+        "find": "        _ => error(404, \"not_found\")\n    }\n}\n\nlayer Api",
+        "replace": "        7 => arrow(req)?\n        _ => error(404, \"not_found\")\n    }\n}\n\nlayer Api"
+      },
+      {
+        "file": "server.blood",
+        "find": "        b.add(.Post, \"/generations/{id}/tiles\", 6)?\n",
+        "replace": "        b.add(.Post, \"/generations/{id}/tiles\", 6)?\n        b.add(.Post, \"/arrow\", 7)?\n"
+      }
+    ],
+    "ts": [
+      {
+        "file": "src/arrow.ts",
+        "create": "import type { Point, Rect } from './placement.ts'\n\nconst center = (box: Rect): Point => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 })\n\n/** Where the segment from the center of `box` toward `target` leaves its border. */\nfunction exitPoint(box: Rect, target: Point): Point {\n  const c = center(box)\n  const dx = target.x - c.x\n  const dy = target.y - c.y\n  if (dx === 0 && dy === 0) return c\n  const scale = Math.min(\n    dx === 0 ? Infinity : box.width / 2 / Math.abs(dx),\n    dy === 0 ? Infinity : box.height / 2 / Math.abs(dy),\n  )\n  return { x: c.x + dx * scale, y: c.y + dy * scale }\n}\n\nexport function arrowBetween(from: Rect, to: Rect) {\n  const a = exitPoint(from, center(to))\n  const b = exitPoint(to, center(from))\n  const length = Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2) || 1\n  const ux = ((b.x - a.x) / length) * 6\n  const uy = ((b.y - a.y) / length) * 6\n  return { x1: a.x + ux, y1: a.y + uy, x2: b.x - ux, y2: b.y - uy }\n}\n"
+      },
+      {
+        "file": "src/server.ts",
+        "find": "import { find,",
+        "replace": "import { arrowBetween } from './arrow.ts'\nimport { find,"
+      },
+      {
+        "file": "src/server.ts",
+        "find": "  if (method === 'POST' && path === '/palette/parse')",
+        "replace": "  if (method === 'POST' && path === '/arrow') {\n    const o = readBody()\n    return { status: 200, body: arrowBetween(rect(o.from), rect(o.to)) }\n  }\n  if (method === 'POST' && path === '/palette/parse')"
+      }
+    ]
+  }
+}

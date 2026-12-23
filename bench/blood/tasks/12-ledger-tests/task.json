@@ -1,0 +1,52 @@
+{
+  "kind": "verification",
+  "setup": {
+    "blood": [
+      {
+        "file": "engine_tests.blood",
+        "remove": true
+      },
+      {
+        "file": "model_tests.blood",
+        "remove": true
+      }
+    ],
+    "ts": [
+      {
+        "file": "test/unit.test.ts",
+        "remove": true
+      },
+      {
+        "file": "test/property.test.ts",
+        "remove": true
+      },
+      {
+        "file": "test/model.test.ts",
+        "remove": true
+      }
+    ]
+  },
+  "tests": {
+    "blood": [
+      "*_tests.blood",
+      "*_spec.blood",
+      "tests.blood"
+    ],
+    "ts": [
+      "test/"
+    ]
+  },
+  "mutants": [
+    "window-end",
+    "user-limit",
+    "global-limit",
+    "anyone-counts",
+    "anonymous",
+    "remaining",
+    "report-twice",
+    "early-finish",
+    "all-must-work",
+    "same-window",
+    "same-status"
+  ]
+}

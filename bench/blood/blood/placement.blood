@@ -1,0 +1,72 @@
+namespace forge
+
+@derive(Copy, std.Json)
+pub struct Point { x: f64, y: f64 }
+
+@derive(Copy, std.Json)
+pub struct Size { width: f64, height: f64 }
+
+@derive(Copy, std.Json)
+pub struct Rect { x: f64, y: f64, width: f64, height: f64 }
+
+priv const GAP: f64 = 48.0
+priv const STEP: i64 = 24
+priv const RADIUS: i64 = 1600
+
+priv fn intersects_with_gap(candidate: Rect, obstacle: Rect) -> bool {
+    candidate.x < obstacle.x + obstacle.width + GAP
+        && candidate.x + candidate.width + GAP > obstacle.x
+        && candidate.y < obstacle.y + obstacle.height + GAP
+        && candidate.y + candidate.height + GAP > obstacle.y
+}
+
+priv fn is_inside(candidate: Rect, area: Rect) -> bool {
+    candidate.x >= area.x
+        && candidate.y >= area.y
+        && candidate.x + candidate.width <= area.x + area.width
+        && candidate.y + candidate.height <= area.y + area.height
+}
+
+/// Free grid position closest to the anchor, preferring positions fully inside `visible_area`.
+pub fn find_free_position(anchor: Point, size: Size, obstacles: [Rect], visible_area: Option<Rect>) -> Point {
+    let nearest: Point = anchor
+    let nearest_distance: i64 = std.i64.MAX
+    let nearest_visible: Option<Point> = .None
+    let nearest_visible_distance: i64 = std.i64.MAX
+
+    let offset_y: i64 = -RADIUS
+    while offset_y <= RADIUS {
+        let offset_x: i64 = -RADIUS
+        while offset_x <= RADIUS {
+            let candidate = Rect {
+                x: anchor.x + offset_x.to_f64(),
+                y: anchor.y + offset_y.to_f64(),
+                width: size.width,
+                height: size.height,
+            }
+            let free: bool = true
+            for rect in obstacles {
+                if intersects_with_gap(candidate, rect) {
+                    free = false
+                    break
+                }
+            }
+            if free {
+                let distance: i64 = offset_x * offset_x + offset_y * offset_y
+                if distance < nearest_distance {
+                    nearest = Point { x: candidate.x, y: candidate.y }
+                    nearest_distance = distance
+                }
+                if visible_area is .Some(area) {
+                    if is_inside(candidate, area) && distance < nearest_visible_distance {
+                        nearest_visible = .Some(Point { x: candidate.x, y: candidate.y })
+                        nearest_visible_distance = distance
+                    }
+                }
+            }
+            offset_x += STEP
+        }
+        offset_y += STEP
+    }
+    nearest_visible ?? nearest
+}
