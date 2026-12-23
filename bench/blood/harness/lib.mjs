@@ -121,7 +121,7 @@ export async function startEngine(lang, dir, env = {}) {
     try {
       if ((await call('GET', '/health')).status === 200) break
     } catch {}
-    if (exited || performance.now() - began > 15_000) {
+    if (exited || performance.now() - began > 60_000) {
       await stop()
       throw new Error('the engine did not start')
     }
