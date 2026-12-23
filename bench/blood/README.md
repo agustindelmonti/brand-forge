@@ -67,7 +67,26 @@ los dos motores entre sí, no como números absolutos. Detalle en [`results/`](r
   compilador y el modelo: `verify.spec` recorre todos los estados alcanzables; fast-check prueba 500 historias al azar.
 - Los tests los escribió el mismo autor que los bugs. Para saber si un agente escribe buenos tests está la tarea 12.
 
-Los agentes todavía no se corrieron: no hay resultados de esa parte.
+### Agentes
+
+Una sola corrida por tarea y lenguaje (24 en total), con Claude Sonnet 5.6, en una notebook con WSL2. Es un indicio, no una
+conclusión: faltan las otras 96 corridas del benchmark completo.
+
+| | Blood | TypeScript |
+|---|---|---|
+| Resueltas | 11 de 12 | 11 de 12 |
+| Intervalo de 95 % | 65 a 99 % | 65 a 99 % |
+| Costo total, sin la tarea 09 | US$ 2,08 | US$ 1,16 |
+| Tiempo por tarea (mediana), sin la tarea 09 | 166 s | 38 s |
+| Tarea 12: bugs que atrapan los tests del agente | 9 de 9 | 9 de 9 |
+| Tarea 11: mejora sobre la versión original del mismo lenguaje | 11,6 veces | 7 veces |
+
+- **La tarea 09 es dudosa en los dos lenguajes.** En TypeScript pasó sus 3 tests ocultos, pero en otras 3 pruebas el motor no
+  llegó a arrancar. En Blood se cortó a los 20 minutos, con el código sin compilar. La máquina andaba muy lenta en ese rato y
+  puede ser la causa, pero no se confirmó ni se repitió. Después se subió de 15 a 60 segundos la espera del arranque.
+- Blood costó más en las 11 tareas restantes. El tiempo es menos confiable que el costo, porque la máquina se trabó por momentos.
+- El costo es el que calcula Claude Code. El de la corrida de Blood que se cortó no quedó registrado.
+- Ninguna corrida abrió la carpeta del benchmark.
 
 ## Límites
 
